@@ -53,7 +53,7 @@ function confetti() {
 
 // trial is the practice round, or nothing for the go that counts.
 const uiFor = (game, trial) => ({
-  $, $$, shirt, calm, confetti,
+  $, $$, shirt, calm, confetti, trial: !!trial,
   save() {
     if (trial) return;
     const s = stateOf(game);

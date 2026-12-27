@@ -2,6 +2,9 @@
 import { prepare, dayKey, releaseFor } from '../web/js/lib.js';
 import { kit } from '../web/js/shirts.js';
 import games from '../web/js/games/index.js';
+import soloRun, { STAGES } from '../web/js/games/solo-run.js';
+import { PFA, CHAMPIONS, FACES, rivals } from '../web/js/rivals.js';
+import { solo } from '../web/js/solo.js';
 import { standings, clubLines, summary, gameRank, merge, soFar, streaks, zone, bands, ZONES, addUp, catchUp, since } from '../web/js/league/standings.js';
 import { newCode, readCode, friendTable } from '../web/js/league/friends.js';
 import { patient } from '../web/js/league/patient.js';
@@ -45,12 +48,18 @@ export async function check(load, days = 365) {
       need(isFrom(anita, 'Netherlands') && isFrom(anita, 'Curaçao') && !isFrom(anita, 'Belgium'), 'Vurnon Anita should count for the Netherlands and Curaçao');
       const named = new Set(raw.map(p => p.c)); need(raw.every(p => !p.o || p.o.every(c => named.has(c) && c !== p.c)), 'a second country is not a real one');
     }
+    // The real teams in Higher or lower's replay: each player was there that season, and the champions and PFA teams are the real ones.
+    const there = (p, c, y) => p.s.some(s => s[0] === c && s[6].some(x => (x[0] ?? x) === y && (x[1] ?? 1) > 0));
+    for (const team of [...PFA, ...CHAMPIONS]) team.men.forEach(([n, c], i) => { const p = who(n);
+      need(p && kit[c] && there(p, c, team.y) && (i === 5) === (p.p[0] === 'GK'), `${n} was not in that place for ${c} in ${team.y}`);
+      need(team.kind === 'pfa' ? trivia.honours[n]?.toty?.includes(team.y) : trivia.tables[team.y][0] === c, `${n} is in the wrong team for ${team.y}`); });
+    FACES.forEach((line, i) => line.forEach(([n, c]) => { const p = who(n); need(p && kit[c] && p.s.some(s => s[0] === c && s[3] >= 20) && (i === 5) === (p.p[0] === 'GK'), `${n} did not play 20 games for ${c}`); }));
     for (let i = 0; i < 60; i++) for (const score of [0, 25, 45, 65, 80, 100]) {
       const team = pickTeam('2026-01-' + i, pools, Array(5).fill(score));
       need(team.every(t => gradeOf(t.p) === grade(t.rating).level), 'a signing does not match its grade');
       need(new Set(team.map(t => t.p.n)).size === 5 && team.every((t, j) => t.p.p[0] === SLOTS[j][0]), 'a five-a-side team is wrong');
     }
-    for (const g of games) {
+    for (const g of new Set([...games, soloRun])) {
       for (let i = 0; i < days; i++) {
         const d = new Date(); d.setHours(12); d.setDate(d.getDate() + i);
         const day = dayKey(d), z = g.make(day, players, trivia);
@@ -88,6 +97,14 @@ export function checkTable() {
   // Six degrees' timeline: every club has its own three letters, and names along a line never touch or run off it.
   need(Object.keys(kit).every(c => SHORT[c]?.length === 3) && new Set(Object.values(SHORT)).size === Object.keys(SHORT).length, 'a club has no three letters of its own');
   for (const [mids, length] of [[[5, 8, 90], 100], [[95, 97, 99], 100], [[50], 100], [[10, 20, 30, 40], 118]]) { const at = spread(mids, mids.map(() => 24), length); need(at.every((x, i) => x >= 0 && x + 24 <= length && (!i || x >= at[i - 1] + 24 + 6)), `names touch or run off the line: ${at}`); }
+  // Higher or lower's solo run: seven stages of twenty calls, five points a call, and a line for every way it can end.
+  const ran = k => ({ calls: [...Array(k).fill(1), ...(k < 20 ? [0] : [])] });
+  same(STAGES.reduce((n, s) => n + s.calls, 0), 20, 'the calls in a solo run');
+  same([0, 3, 9, 18, 19, 20].map(k => soloRun.points(ran(k))), [0, 15, 45, 90, 95, 100], 'the solo run points');
+  same([0, 5, 9, 12, 15, 17, 18, 19, 20].map(k => soloRun.share(ran(k))), ['0/20 robbed by the striker', '5/20 caught by the winger', '9/20 crunched by the enforcer', '12/20 caught by the full back', '15/20 stopped by the centre-back', '17/20 saved by the keeper', '18/20 shot wide', '19/20 off the woodwork', '20/20 ⚽ goal!'], 'the copied solo run lines');
+  same([0, 6, 7, 13, 14, 20].map(k => rivals(k, () => .5).kind), ['faces', 'faces', 'champions', 'champions', 'pfa', 'pfa'], 'the teams a run is up against');
+  const blank = { getContext: () => ({ fillRect() {} }) }; // the replay: every ending draws from start to finish in under nine seconds
+  for (let beaten = 0; beaten <= 6; beaten++) for (const shot of ['wide', 'post', 'goal']) { const run = solo(blank, { men: PFA[0].men, beaten, shot }); for (let t = 0; t < run.length; t += .05) run.draw(t); need(run.length < 9 && run.over(run.length) && run.passed(run.length) === beaten, `the replay of beating ${beaten} is wrong`); }
   // Six degrees points: a clean sheet is worth 20, and results from before the change keep what they were given.
   const six = games.find(g => g.id === 'six-degrees'), worth = (links, wrong, s) => six.points({ won: 1, links, wrong, s });
   same([[3, 0], [3, 1], [3, 2], [4, 0], [4, 1], [5, 0], [6, 0], [6, 2]].map(([l, w]) => worth(l, w, 2)).join(), '100,70,60,85,55,70,55,15', 'the Six degrees points');
