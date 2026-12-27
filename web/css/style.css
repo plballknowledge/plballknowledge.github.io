@@ -66,10 +66,21 @@ button:hover:not(:disabled){filter:brightness(1.12)}button:active:not(:disabled)
 .practice{background:var(--gold);color:var(--ink);clip-path:var(--notch);padding:8px 16px 10px;margin:-6px 0 10px;line-height:1.15}.practice b{font-weight:400;text-transform:uppercase}.practiced{background:var(--navy);clip-path:var(--notch);padding:12px 16px 14px}
 .pips{display:grid;grid-template-columns:repeat(30,1fr);gap:3px}.pips i{height:14px;background:#33407c}.pips .y{background:#2fdc7c}.pips .n{background:#ff5c66}
 /* six degrees */
-.route{list-style:none;margin:0;padding:0;display:grid;justify-items:start}.route{grid-template-columns:minmax(0,1fr)}.route li{max-width:100%}
-.node{background:#fff;color:var(--ink);clip-path:var(--notch);padding:10px 16px 12px 24px;box-shadow:inset 12px 0 0 #8fb6ff;width:min(460px,100%)}.node h3{font-size:28px}.node p{font-size:20px;color:var(--slate);line-height:1.25}.node.from{box-shadow:inset 12px 0 0 #2fdc7c}.node.to{box-shadow:inset 12px 0 0 var(--red)}.node.here{background:#fff3ae}
-.link{display:flex;align-items:center;gap:10px;margin-left:24px;padding:6px 0 6px 16px;border-left:8px dotted #6f92ff}.link svg{width:34px}
-.gap{margin-left:24px;padding:16px 0 16px 16px;border-left:8px dotted #44549c;color:var(--mute)}
+/* Six degrees: a line of years for each player, and the time they shared from one line to the next */
+.lines{--who:clamp(106px,26%,210px);--meet:#9fc0ff;list-style:none;margin:0;padding:12px;display:grid;grid-template-columns:minmax(0,1fr);background:var(--ink);clip-path:var(--notch)}
+.lines li{display:grid;grid-template-columns:var(--who) minmax(0,1fr);column-gap:12px}.lines .chart{position:relative}
+.lines s{position:absolute;top:0;bottom:0;width:2px;background:#26336f}.years .chart{height:26px}.years em{position:absolute;transform:translateX(-50%);font-style:normal;font-size:18px;line-height:1.2;color:var(--mute)}.years .first{transform:none}.years .last{transform:translateX(-100%)}
+.line h3{min-height:56px;font-size:min(var(--room)/var(--long),clamp(19px,2.6vw,24px));line-height:1;padding:8px 4px 10px 13px;background:var(--panel);box-shadow:inset 6px 0 0 #8fb6ff;display:grid;align-content:center;overflow-wrap:anywhere}.line.from h3{box-shadow:inset 6px 0 0 #2fdc7c}.line.to h3{box-shadow:inset 6px 0 0 var(--red)}.line.here h3{background:#fff3ae;color:var(--ink)}
+.lines{--room:180px}@media(min-width:700px){.lines{--room:290px}} /* the width a name has, so only long surnames shrink */
+.line .chart{background:#141d4d}.line .chart>b{position:absolute;top:24px;bottom:6px;border:2px solid var(--ink);border-width:0 1px;box-shadow:inset 0 -7px 0 var(--trim),inset 0 -9px 0 #0a1024}.line .chart>u{position:absolute;top:4px;white-space:nowrap;text-decoration:none;font-size:17px;line-height:18px;color:var(--mute)}.line .chart>.met{color:#fff}.won .line .chart>.met{color:var(--gold)}.line .chart>.low{top:19px}.line.two .chart>b{top:39px}.line.two h3{min-height:72px}
+.line p{grid-column:1/-1;font-size:18px;line-height:1.2;color:var(--mute);padding:6px 0 0}
+/* the shared time: a line above and below it on both players' bars, clear of the club colours, and one line joining the middles */
+.lines .meet{position:absolute;background:var(--meet)}.lines .up{top:0;height:3px}.lines .down{bottom:0;height:3px}.lines .joint{top:0;bottom:0}
+.join span{font-size:18px;line-height:1.05;padding:7px 0 9px 12px;color:var(--mute)}.join b{font-weight:400;color:#fff;display:block}.join .chart{min-height:44px}
+.open .chart{min-height:64px;display:grid;place-items:center}.open .chart span{position:relative;font-size:19px;line-height:1.1;color:var(--mute);background:var(--ink);padding:4px 10px 6px;text-align:center}
+.lines.won{--meet:var(--gold)}.lines.won .join b{color:var(--gold)}
+.worth{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:20px;color:var(--mute)}.worth b{font-weight:400;color:#2fdc7c}.worth .off b{color:#ff8d96}
+.sums{margin:0;display:grid;gap:4px;max-width:460px}.sums div{display:flex;justify-content:space-between;gap:12px;background:var(--ink);padding:6px 14px 9px}.sums dt,.sums dd{margin:0}.sums dd{color:#2fdc7c}.sums .off dd{color:#ff8d96}.sums .all{background:var(--gold);color:var(--ink)}.sums .all dd{color:var(--ink)}
 /* hidden gems */
 .ask{font-size:clamp(26px,4.6vw,38px);line-height:1.2;max-width:26ch}.tower{display:grid;gap:10px;background:var(--navy);padding:16px;clip-path:var(--notch)}.tower{text-align:center}.tower h2{font-size:clamp(26px,5vw,36px)}.tower p{justify-self:center;max-width:52ch}.tower .goal{width:min(320px,100%);justify-self:center}.call{font:400 clamp(20px,6vw,34px)/1.2 var(--big);color:var(--c);text-align:center;text-shadow:3px 3px 0 var(--ink)}.tower .track i{background:repeating-linear-gradient(90deg,var(--gold) 0 12px,#e0a800 12px 16px)}
 /* every answer, in a short box that scrolls */
@@ -145,14 +156,13 @@ button:hover:not(:disabled){filter:brightness(1.12)}button:active:not(:disabled)
 .duel.over{animation:shake .4s steps(8)}.duel.over .side:nth-child(2){filter:saturate(.4)}.pips .now{animation:pop .4s steps(5)}
 .streak{position:absolute;inset:12px 0 auto;margin:auto;width:max-content;max-width:100%;background:var(--gold);color:var(--ink);font:400 clamp(15px,4.4vw,26px)/1 var(--big);padding:16px 14px 12px 18px;clip-path:var(--notch);animation:pop .4s steps(6)}
 /* six degrees */
-.linked li:nth-last-child(4){animation:draw .35s steps(6) backwards}.linked .here{animation:pop .35s .3s steps(5) backwards}@keyframes draw{from{clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
-.passed li{animation:rise .3s calc(var(--i)*.26s) steps(4) backwards}.passed .node{animation:rise .3s calc(var(--i)*.26s) steps(4) backwards,lit .5s calc(var(--i)*.26s) steps(3)}.passed .link svg{animation:cheer .5s calc(var(--i)*.26s) steps(4)}@keyframes lit{0%,60%{background:var(--gold)}}
-.missed{animation:shake .4s steps(8)}.bug .missed{background:var(--red)}.snapped .result{animation:shake .5s steps(8)}.snapped .link{animation:snap .6s steps(6)}@keyframes snap{40%{transform:translateX(14px) rotate(4deg)}}
+.linked .join:nth-last-child(4) .meet,.linked .line .meet{animation:draw .35s .25s steps(6) backwards}.linked .here{animation:rise .3s steps(4) backwards}@keyframes draw{from{clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
+.passed .meet{animation:draw .15s calc(var(--i)*.45s + .2s) steps(3) backwards}.passed .join .meet{animation-delay:calc(var(--i)*.45s + .35s)}.passed .late{animation-delay:calc(var(--i)*.45s + .5s)}.sums div{animation:rise .3s steps(4) backwards}.sums div:nth-child(2){animation-delay:.15s}.sums div:nth-child(3){animation-delay:.3s}.sums div:nth-child(4){animation-delay:.45s}
+.missed{animation:shake .4s steps(8)}.bug .missed{background:var(--red)}.snapped .result{animation:shake .5s steps(8)}
 .star>svg{animation:enter .4s steps(6)}.star h2{animation:slideL .35s steps(5)}.star>svg.cheer{animation:cheer .7s steps(6)}.mult button[aria-pressed=true]{animation:pop .2s steps(4)}
 .worth{animation:pop .3s steps(5)}
 .latest .row:first-child{animation:rise .3s steps(4)}.reveal .row{animation:rise .3s steps(4) backwards}.reveal .row:nth-child(2){animation-delay:.08s}.reveal .row:nth-child(3){animation-delay:.16s}.reveal .row:nth-child(4){animation-delay:.24s}.reveal .row:nth-child(5){animation-delay:.32s}
 .fresh>svg{animation:enter .4s steps(6)}.fresh dl div{animation:flip .3s steps(4) backwards}.fresh dl div:nth-child(2){animation-delay:.12s}.fresh dl div:nth-child(3){animation-delay:.24s}
 .marked em{animation:pop .3s steps(5) backwards}.marked div:nth-child(2) em{animation-delay:.2s}.marked div:nth-child(3) em{animation-delay:.4s}
 .slide .side{animation:slideL .3s steps(5)}.side .v.yes{background:var(--ok);animation:pop .3s steps(5)}.side .v.no{background:#8e000c;animation:shake .4s steps(8)}
-.route .here{animation:rise .3s steps(4)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}

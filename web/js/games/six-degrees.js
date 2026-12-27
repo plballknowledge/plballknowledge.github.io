@@ -1,5 +1,6 @@
 import { rng, take, esc, PL_ONLY } from '../lib.js';
 import { RESTED, inTurn, shuffle } from '../rest.js';
+import { timeline, label } from '../timeline.js';
 import { season } from '../facts.js';
 import { chain } from '../pixels.js';
 import { search } from '../search.js';
@@ -71,7 +72,13 @@ const rested = (day, players) => inTurn(day, TURN, SPLIT, (d, free, use) => {
   const line = shuffle(players.slice(0, STARS).filter(p => free(p.n)), d + ' six2 ', p => p.n);
   for (let j = 1; j < line.length; j++) for (let i = 0; i < j; i++) { const z = pair(players, line[i], line[j]); if (z) { use(z.a.n); use(z.b.n); return z; } }
 });
-const points = g => g.won ? Math.max(10, Math.min(100, 100 - 15 * (g.links - PAR) - 10 * g.wrong)) : 0;
+/* Points. From CLEAN on, the route and the misses are scored apart: SHORT for the shortest route, EXTRA off for each player more than
+   it needs, MISS off for each miss, and SHEET on top for no misses at all. So 100 takes the shortest route without a mistake.
+   A result finished under these rules is saved with s: 2, and the older ones keep the points they were given. */
+const CLEAN = '2026-12-29', SHORT = 80, EXTRA = 15, MISS = 10, SHEET = 20;
+const parts = g => [['Shortest route', SHORT], ...(g.links > PAR ? [[`${g.links - PAR} extra player${g.links - PAR > 1 ? 's' : ''}`, -EXTRA * (g.links - PAR)]] : []), g.wrong ? [`${g.wrong} miss${g.wrong > 1 ? 'es' : ''}`, -MISS * g.wrong] : ['Clean sheet, no misses', SHEET]];
+const points = g => !g.won ? 0 : g.s === 2 ? parts(g).reduce((n, [, v]) => n + v, 0) : Math.max(10, Math.min(100, 100 - 15 * (g.links - PAR) - 10 * g.wrong));
+const clean = g => g.won && g.s === 2 && !g.wrong;
 
 export default {
   id: 'six-degrees', version: 1, name: 'Six degrees',
@@ -79,7 +86,7 @@ export default {
   art: chain,
 
   make(day, players) {
-    if (day >= RESTED) return rested(day, players);
+    if (day >= RESTED) return { ...rested(day, players), clean: day >= CLEAN };
     const r = rng(day + 'six1'), stars = players.slice(0, STARS);
     for (;;) { const z = pair(players, take(r, stars), take(r, stars)); if (z) return z; }
   },
@@ -91,35 +98,35 @@ export default {
 
   start: () => ({ path: [], wrong: 0 }),
   result: g => g.won ? `Linked with ${g.links - 1} players` : 'Not linked',
-  share: g => g.won ? `${g.links - 1} players ✅` : 'not linked ❌',
+  share: g => g.won ? `${g.links - 1} players ✅${clean(g) ? ' clean sheet 🧤' : ''}` : 'not linked ❌',
   points,
 
   play({ puzzle: z, state: g, players, ui }) {
     const path = [z.a, ...g.path.map(n => players.find(p => p.n === n)).filter(Boolean)], end = path.at(-1);
     const stats = [['Players', `${path.length - 1}/${MAX - 1}`], ['Misses', `${g.wrong}/${STRIKES}`]];
-    const link = (p, q) => { const s = shared(p, q); return `<li class="link">${ui.shirt(s.club)}<span><b>${esc(s.club)}</b> ${when(s)}</span></li>`; };
-    const node = (p, cls = '', sub = '') => `<li class="node ${cls}"><h3>${esc(p.n)}</h3>${sub ? `<p>${esc(sub)}</p>` : ''}</li>`;
-    const route = l => `<ol class="route">${l.map((p, i) => (i ? link(l[i - 1], p) : '') + node(p, !i ? 'from' : p === z.b ? 'to' : '')).join('')}</ol>`;
+    const draw = (chain, more) => timeline({ rows: chain.map((p, i) => ({ p, css: !i ? 'from' : p === z.b ? 'to' : '' })), links: chain.slice(1).map((p, i) => shared(chain[i], p)), when, ...more });
     if (g.end) {
       const full = g.won ? [...path, z.b] : path, best = g.won && g.links <= PAR;
-      ui.screen(stats, `<h2 class="result">${g.won ? (best ? 'Shortest route' : `Linked with ${g.links - 1} players`) : 'Not linked'}</h2>
-        <p>${g.won ? `${esc(z.a.n)} to ${esc(z.b.n)}${best ? ` with ${PAR - 1} players. Nobody can do it with fewer.` : `. The shortest route takes ${PAR - 1} players.`}` : `${esc(z.a.n)} and ${esc(z.b.n)} can be linked with ${PAR - 1} players.`} ${points(g)} points.</p>
-        ${full.length > 1 ? `<h3>Your route</h3>${route(full)}` : ''}
-        ${best ? '' : `<h3>A shortest route</h3>${route(z.best)}`}${ui.ending()}`);
+      ui.screen(stats, `<h2 class="result">${g.won ? (best ? (clean(g) ? 'Perfect route' : 'Shortest route') : `Linked with ${g.links - 1} players`) : 'Not linked'}</h2>
+        <p>${g.won ? `${esc(z.a.n)} to ${esc(z.b.n)}${best ? ` with ${PAR - 1} players. Nobody can do it with fewer.` : `. The shortest route takes ${PAR - 1} players.`}` : `${esc(z.a.n)} and ${esc(z.b.n)} can be linked with ${PAR - 1} players.`}${g.won && g.s === 2 ? '' : ` ${points(g)} points.`}</p>
+        ${full.length > 1 ? `${g.won ? '' : '<h3>Your route</h3>'}${draw(full, { won: !!g.won })}` : ''}
+        ${g.won && g.s === 2 ? `<dl class="sums">${parts(g).map(([what, n]) => `<div${n > 0 ? '' : ' class="off"'}><dt>${what}</dt><dd>${n > 0 ? '+' : '−'}${Math.abs(n)}</dd></div>`).join('')}<div class="all"><dt>Points</dt><dd>${points(g)}</dd></div></dl>` : ''}
+        ${best ? '' : `<h3>A shortest route</h3>${draw(z.best)}`}${ui.ending()}`);
+      ui.$$('.lines').forEach(label);
       return;
     }
     const left = MAX - path.length; // players they can still name
     ui.screen(stats, `<p class="rule">Get from ${esc(z.a.n)} to ${esc(z.b.n)}. Each player you name must have been at the same club as the one before, in the same Premier League season. The shortest route takes ${PAR - 1} players in between.</p>${PL_ONLY}
-      <ol class="route">${path.map((p, i) => (i ? link(path[i - 1], p) : '') + node(p, (i ? '' : 'from') + (i === path.length - 1 ? ' here' : ''), i === path.length - 1 ? spells(p) : '')).join('')}
-        <li class="gap">${left ? `Up to ${left} more player${left > 1 ? 's' : ''} in between` : 'No players left. Undo one to try another way.'}</li>${node(z.b, 'to', spells(z.b))}</ol>
+      ${z.clean ? `<p class="worth"><span><b>${SHORT}</b> shortest route</span><span><b>+${SHEET}</b> no misses</span><span class="off"><b>−${EXTRA}</b> each extra player</span><span class="off"><b>−${MISS}</b> each miss</span></p>` : ''}
+      ${timeline({ rows: [...path.map((p, i) => ({ p, css: (i ? '' : 'from') + (i === path.length - 1 ? ' here' : ''), note: i === path.length - 1 ? spells(p) : '' })), { p: z.b, css: 'to', note: spells(z.b) }], links: [...path.slice(1).map((p, i) => shared(path[i], p)), null], when, gap: left ? `Up to ${left} more player${left > 1 ? 's' : ''}` : 'No players left. Undo one to try another way.' })}
       ${left ? `<div class="find"><label for="guess">Who played with ${esc(end.n)}?</label><input id="guess" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="opts" placeholder="Start typing a name"><ul id="opts" role="listbox" hidden></ul></div>` : ''}
       <p id="say" aria-live="assertive" class="wrong">${esc(g.say || '')}</p>
       <div class="acts">${left ? '<button id="ok" disabled>Add player</button>' : ''}${path.length > 1 ? '<button class="alt" id="undo">Undo last player</button>' : ''}<button class="alt" id="quit">Give up</button></div>`);
+    label(ui.$('.lines'));
     const again = () => { ui.save(); ui.redraw(); ui.type(true); };
-    const finish = won => { g.end = 1; g.won = won ? 1 : 0; g.links = path.length; delete g.say; ui.save(); ui.redraw(); ui.top();
-      const r = ui.$('.route');
-      if (won) { // the ball is passed down the chain, player to player
-        r.classList.add('passed'); [...r.children].forEach((li, i) => li.style.setProperty('--i', i)); ui.after(r.children.length * 260 + 200, ui.confetti);
+    const finish = won => { g.end = 1; g.won = won ? 1 : 0; g.links = path.length; if (z.clean) g.s = 2; delete g.say; ui.save(); ui.redraw(); ui.top();
+      if (won) { // the shared years turn gold from the top of the chain to the bottom
+        ui.$('.lines').classList.add('passed'); ui.after(path.length * 450 + 300, ui.confetti);
       } else ui.$('.panel').classList.add('snapped');
     };
     if (left) search(ui, players, p => {
@@ -133,7 +140,7 @@ export default {
         return;
       }
       g.path.push(p.n); path.push(p); delete g.say;
-      if (shared(p, z.b)) finish(true); else { again(); ui.$('.route').classList.add('linked'); }
+      if (shared(p, z.b)) finish(true); else { again(); ui.$('.lines').classList.add('linked'); }
     });
     if (ui.$('#undo')) ui.$('#undo').onclick = () => { g.path.pop(); delete g.say; again(); };
     const quit = ui.$('#quit');

@@ -8,8 +8,10 @@
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" type="image/png" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Press+Start+2P&display=swap">
 <link rel="stylesheet" href="css/style.css">
+<!-- The lettering comes from Google. media="print" until it arrives, so the page never waits for it: if it's slow or blocked, everything else still looks right. -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=Press+Start+2P&display=swap" media="print" onload="this.onload=null;this.media='all'">
 </head><body>
 <div id="app"><div class="wrap"><p style="padding:40px 0">Getting today's players ready…</p></div></div>
 <script type="module" src="js/app.js"></script>

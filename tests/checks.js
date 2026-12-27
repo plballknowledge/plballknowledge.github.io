@@ -10,6 +10,7 @@ import { signings, gradeOf } from '../web/js/calibre.js';
 import { pastDay } from '../web/js/practice.js';
 import { isFrom } from '../web/js/nations.js';
 import { siteLink, tableLink } from '../web/js/link.js';
+import { spans, clear, spread, SHORT } from '../web/js/timeline.js';
 import { pickTeam, SLOTS, grade, rating } from '../web/js/team.js';
 
 export async function check(load, days = 365) {
@@ -26,6 +27,7 @@ export async function check(load, days = 365) {
     for (const c of new Set(raw.flatMap(p => p.s.map(s => s[0])))) need(kit[c], `${c} has no shirt in shirts.js`);
     for (const p of raw) for (const s of p.s) need((s[4] || 0) <= Math.max(s[3] || 0, 220) && (s[2] == null || s[2] >= s[1]), `${p.n} has an impossible record`);
     log.push(`Data ${rel.from}: ${raw.length} players`);
+    for (const p of players) { const bars = spans(p); for (const b of bars) { const c = clear(b, bars); need(b.to > b.from && b.from >= 1950 && b.to <= new Date().getFullYear() + 1 && c.from >= b.from && c.to <= b.to, `${p.n} has a bad bar for ${b.club}`); } }
     const who = n => players.find(p => p.n === n) || need(false, `${n} is missing`), pools = signings(players), level = n => gradeOf(who(n));
     need(raw.every(p => p.r >= 0 && p.r <= 5 && p.w), 'someone has no grade');
     for (const pos of ['GK', 'DF', 'MF', 'FW']) pools[pos].forEach((l, g) => need(l.length >= 3, `only ${l.length} ${pos} players at grade ${g}`));
@@ -83,6 +85,15 @@ export function checkTable() {
   const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(`table: ${what} is ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`); };
   const s = standings(list, 'b');
   same(games.find(g => g.id === 'six-degrees').share({ won: 1, links: 3 }), '2 players ✅', 'the copied Six degrees line');
+  // Six degrees' timeline: every club has its own three letters, and names along a line never touch or run off it.
+  need(Object.keys(kit).every(c => SHORT[c]?.length === 3) && new Set(Object.values(SHORT)).size === Object.keys(SHORT).length, 'a club has no three letters of its own');
+  for (const [mids, length] of [[[5, 8, 90], 100], [[95, 97, 99], 100], [[50], 100], [[10, 20, 30, 40], 118]]) { const at = spread(mids, mids.map(() => 24), length); need(at.every((x, i) => x >= 0 && x + 24 <= length && (!i || x >= at[i - 1] + 24 + 6)), `names touch or run off the line: ${at}`); }
+  // Six degrees points: a clean sheet is worth 20, and results from before the change keep what they were given.
+  const six = games.find(g => g.id === 'six-degrees'), worth = (links, wrong, s) => six.points({ won: 1, links, wrong, s });
+  same([[3, 0], [3, 1], [3, 2], [4, 0], [4, 1], [5, 0], [6, 0], [6, 2]].map(([l, w]) => worth(l, w, 2)).join(), '100,70,60,85,55,70,55,15', 'the Six degrees points');
+  same([[3, 0], [3, 1], [4, 0], [6, 2]].map(([l, w]) => worth(l, w)).join(), '100,90,85,35', 'the older Six degrees points');
+  same(six.points({ won: 0, links: 3, wrong: 3, s: 2 }), 0, 'points for not linking');
+  same(six.share({ won: 1, links: 3, wrong: 0, s: 2 }), '2 players ✅ clean sheet 🧤', 'the copied line for a clean sheet');
   same(games.find(g => g.id === 'six-degrees').result({ won: 1, links: 5 }), 'Linked with 4 players', 'the Six degrees line on the home page');
   same(s.people.map(x => x.place), [1, 2, 3, 4], 'places');
   same(s.clubs.map(c => [c.club, c.fans, c.average, c.place]), [['Leeds', 1, 300, 1], ['Arsenal', 2, 250, 2]], 'clubs');
