@@ -9,6 +9,7 @@ import { prepareTrivia } from '../web/js/trivia.js';
 import { signings, gradeOf } from '../web/js/calibre.js';
 import { pastDay } from '../web/js/practice.js';
 import { isFrom } from '../web/js/nations.js';
+import { siteLink, tableLink } from '../web/js/link.js';
 import { pickTeam, SLOTS, grade, rating } from '../web/js/team.js';
 
 export async function check(load, days = 365) {
@@ -71,6 +72,12 @@ export async function check(load, days = 365) {
 
 // The tables' sums: places, tags, ties, a club that has one fan, and all-time totals.
 export function checkTable() {
+  const need = (ok, msg) => { if (!ok) throw Error(msg); };
+  // whatever address the page was opened at, people share the same full https one
+  for (const at of ['https://ball-knowledge.pl/', 'http://www.ball-knowledge.pl/index.html?fbclid=x', 'https://plballknowledge.github.io/', 'https://ball-knowledge.pl/index.html#six-degrees']) {
+    need(siteLink(new URL(at)) === 'https://ball-knowledge.pl', `wrong link shared from ${at}`);
+    need(tableLink('ABCD2345', new URL(at)) === 'https://ball-knowledge.pl/#join=ABCD2345', `wrong invite shared from ${at}`);
+  }
   const p = (uid, club, total) => ({ uid, club, total, name: uid, games: {} });
   const list = [p('a', 'Arsenal', 300), p('b', 'Arsenal', 200), p('c', 'Leeds', 300), p('d', 'Neutral', 100)];
   const same = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(want)) throw Error(`table: ${what} is ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`); };

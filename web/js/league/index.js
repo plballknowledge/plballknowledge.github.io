@@ -1,4 +1,5 @@
 // Log-in, favourite club, and the daily, weekly, monthly and all-time tables. app.js calls startLeague() and shows what it returns.
+import { tableLink } from '../link.js';
 import { esc, num, sum, ordinal } from '../lib.js';
 import { kit, shirt } from '../shirts.js';
 import * as rankings from "./standings.js"; // whole, so an older copy in the browser's cache can't stop the page from starting
@@ -267,7 +268,7 @@ export async function startLeague({ app, day, games, results, localDays, pitch, 
     const [list] = await Promise.all([tables(), submit().catch(e => console.error(e))]), t = list.find(t => t.code === code), long = period !== 'day';
     if (!t) return goTo('friends');
     const s = friendTable(t, await scoresFor(period), games.map(g => g.id), uid, long), { people, me, rest } = s, left = missing();
-    const link = `${location.origin}${location.pathname}${sample ? '?sample' : ''}#join=${code}`;
+    const link = tableLink(code, location, sample ? '?sample' : '');
     const idle = p => { const n = p.games ? games.filter(g => g.id in p.games).length : 0; return row('', p.club, p.name, long ? `Not played${when(period) || ' yet'}` : n ? `${n} of ${games.length} games played` : 'Not played today', n ? p.total : '', p.uid === uid); };
     if (!draw("Friends' table", `${tabs(list, 'friends=' + code, period)}<h2 class="name">${esc(t.name)}</h2>
       ${me ? `<p>${long ? `You're ${ordinal(me.place)} of ${people.length}${when(period)}, with ${num(me.total)} points from ${days(me.days)}.` : people.length === 1 ? "You're the first to finish today." : `You're ${ordinal(me.place)} of the ${people.length} who have finished today.`}</p>`

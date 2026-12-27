@@ -7,6 +7,7 @@ import { prepareTrivia } from "./trivia.js";
 import { SLOTS, pickTeam, teamRating, grade, teamGrade } from "./team.js";
 import { signings, because } from './calibre.js';
 import games from './games/index.js';
+import { siteLink } from './link.js';
 import * as accounts from "./league/index.js"; // the whole module, so an older copy in someone's browser can't stop the page loading
 import { streaks } from "./league/standings.js";
 import { screen, track } from './analytics.js';
@@ -38,7 +39,7 @@ const shareText = () => {
   return [`Ball Knowledge, ${now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`, `⭐ ${rating} ${teamGrade(rating)}`, '',
     ...games.filter(g => stateOf(g)?.end).map(g => `${g.name}: ${g.share(stateOf(g))}`), '',
     team.map(t => `${surname(t.p)} ${t.rating}`).join(', '),
-    ...(['localhost', '127.0.0.1'].includes(location.hostname) ? [] : [(location.origin + location.pathname).replace(/\/$/, '')])].join('\n');
+    ...(siteLink() ? ['', siteLink()] : [])].join('\n'); // the link gets a line to itself, with a gap above
 };
 
 /* ---------- what each game can use to draw itself ---------- */
