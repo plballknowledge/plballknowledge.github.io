@@ -26,7 +26,7 @@ export async function connect() {
     async submit(day, fresh) { const next = merge(mem.scores[day], fresh); if (next) { mem.scores[day] = { ...next, day, uid: "me" }; keep(); } return mem.scores[day]; },
     async totals() {
       const r = rng('sample totals');
-      const all = Array.from({ length: 43 }, (_, i) => { const days = 31 + Math.floor(r() * 30); return { uid: 's' + i, name: 'Sample player ' + (i + 1), club: clubs[i % clubs.length], days, total: Math.round(days * (180 + r() * 240)) }; });
+      const all = Array.from({ length: 43 }, (_, i) => { const days = 31 + Math.floor(r() * 30); return { uid: 's' + i, name: 'Sample player ' + (i + 1), club: clubs[i % clubs.length], days, total: Math.round(days * (180 + r() * 240)), ...i % 9 !== 4 && { games: Math.round(days * (4.2 + r() * .8)) } }; }); // a few were saved before games were counted
       return mem.total ? [...all, { ...mem.total, uid: 'me' }] : all;
     },
     async between(from, to) {

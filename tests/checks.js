@@ -101,7 +101,7 @@ export function checkTable() {
   const ran = k => ({ calls: [...Array(k).fill(1), ...(k < 20 ? [0] : [])] });
   same(STAGES.reduce((n, s) => n + s.calls, 0), 20, 'the calls in a solo run');
   same([0, 3, 9, 18, 19, 20].map(k => soloRun.points(ran(k))), [0, 15, 45, 90, 95, 100], 'the solo run points');
-  same([0, 5, 9, 12, 15, 17, 18, 19, 20].map(k => soloRun.share(ran(k))), ['0/20 robbed by the striker', '5/20 caught by the winger', '9/20 crunched by the enforcer', '12/20 caught by the full back', '15/20 stopped by the centre-back', '17/20 saved by the keeper', '18/20 shot wide', '19/20 off the woodwork', '20/20 ⚽ goal!'], 'the copied solo run lines');
+  same([0, 5, 9, 12, 15, 17, 18, 19, 20].map(k => soloRun.share(ran(k))), ['0/20 robbed by the striker', '5/20 caught by the winger', '9/20 crunched by the enforcer', '12/20 blocked by the full back', '15/20 stopped by the centre-back', '17/20 saved by the keeper', '18/20 skied it, 2 away', '19/20 off the woodwork, 1 away', '20/20 ⚽ goal!'], 'the copied solo run lines');
   same([0, 6, 7, 13, 14, 20].map(k => rivals(k, () => .5).kind), ['faces', 'faces', 'champions', 'champions', 'pfa', 'pfa'], 'the teams a run is up against');
   const blank = { getContext: () => ({ fillRect() {} }) }; // the replay: every ending draws from start to finish in under nine seconds
   for (let beaten = 0; beaten <= 6; beaten++) for (const shot of ['wide', 'post', 'goal']) { const run = solo(blank, { men: PFA[0].men, beaten, shot }); for (let t = 0; t < run.length; t += .05) run.draw(t); need(run.length < 9 && run.over(run.length) && run.passed(run.length) === beaten, `the replay of beating ${beaten} is wrong`); }
@@ -149,10 +149,13 @@ export function checkTable() {
   // weeks start on Sunday and months on the 1st, over a new year and when the clocks change
   same([since('week', '2026-12-25'), since('week', '2026-12-27'), since('week', '2026-12-26'), since('week', '2027-01-01'), since('week', '2027-03-31'), since('month', '2026-12-25'), since('month', '2027-01-01'), since('day', '2026-12-25')],
     ['2026-12-20', '2026-12-27', '2026-12-20', '2026-12-27', '2027-03-28', '2026-12-01', '2027-01-01', '2026-12-25'], 'where weeks and months start');
-  const on = (day, uid, total, name = uid, club = 'Leeds') => ({ day, uid, name, club, total, games: {} });
+  const on = (day, uid, total, name = uid, club = 'Leeds') => ({ day, uid, name, club, total, games: { x: total } });
   const week = addUp([on('2026-12-22', 'a', 300, 'New', 'Arsenal'), on('2026-12-20', 'a', 100, 'Old'), on('2026-12-21', 'b', 350)]);
-  same(week, [{ uid: 'a', name: 'New', club: 'Arsenal', total: 400, days: 2 }, { uid: 'b', name: 'b', club: 'Leeds', total: 350, days: 1 }], 'adding up a week');
+  same(week, [{ uid: 'a', name: 'New', club: 'Arsenal', total: 400, days: 2, games: 2 }, { uid: 'b', name: 'b', club: 'Leeds', total: 350, days: 1, games: 1 }], 'adding up a week');
   same(catchUp([ever('a', 'Leeds', 900, 3), ever('b', 'Leeds', 100, 1)], week).map(p => [p.uid, p.total]), [['a', 900], ['b', 350]], 'all-time totals that are behind');
+  // games count whether a day has its results or just how many there were, and fill in totals saved before they were counted
+  same(addUp([{ ...on('2026-12-20', 'a', 300), games: { x: 100, y: 0, z: 200 } }, { ...on('2026-12-21', 'a', 90), games: 4 }]).map(p => [p.total, p.days, p.games]), [[390, 2, 7]], 'counting games');
+  same(catchUp([ever('a', 'Leeds', 400, 2), ever('b', 'Leeds', 900, 3), { ...ever('c', 'Leeds', 50, 1), games: 2 }], week).map(p => [p.uid, p.total, p.days, p.games ?? null]), [['a', 400, 2, 2], ['b', 900, 3, null], ['c', 50, 1, 2]], 'games in older totals');
   same(['a', 'b', 'z'].map(id => summary(standings(week, id, true))), [{ place: '1st of 2', chase: '50 points ahead of b.' }, { place: '2nd of 2', chase: '50 points behind New in 1st.' }, null], "the home page's line");
   same(summary(standings(week.slice(0, 1), 'a', true)), { place: '1st so far', chase: 'Nobody else has played yet.' }, "the home page's line alone");
   const code = newCode();

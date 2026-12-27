@@ -60,16 +60,23 @@ export const since = (period, today) => {
   const d = new Date(today + 'T00:00Z'); // read as UTC throughout, so clocks changing can't shift it
   return new Date(d - (period === 'week' ? d.getUTCDay() * 864e5 : 0)).toISOString().slice(0, 10);
 };
-// Adds up saved days into {uid, name, club, total, days} for each person. The nickname and club are from their latest day.
+// Adds up saved days into {uid, name, club, total, days, games} for each person. The nickname and club are from their latest day.
+// A day's games are either its results, or just how many there were.
+const count = s => typeof s.games === 'number' ? s.games : Object.keys(s.games || {}).length;
 export function addUp(scores) {
   const by = {};
-  for (const s of [...scores].sort((a, b) => a.day < b.day ? -1 : 1)) { const p = by[s.uid]; by[s.uid] = { uid: s.uid, name: s.name, club: s.club, total: (p?.total || 0) + s.total, days: (p?.days || 0) + 1 }; }
+  for (const s of [...scores].sort((a, b) => a.day < b.day ? -1 : 1)) { const p = by[s.uid]; by[s.uid] = { uid: s.uid, name: s.name, club: s.club, total: (p?.total || 0) + s.total, days: (p?.days || 0) + 1, games: (p?.games || 0) + count(s) }; }
   return Object.values(by);
 }
 // The all-time totals, put right by the days we've seen: anyone missing from them, or behind their own days, gets those instead.
+// Totals saved before games were counted have no games. If those points are all from days we've seen, the count comes from there.
 export function catchUp(totals, recent) {
   const by = Object.fromEntries(totals.map(t => [t.uid, t]));
-  for (const p of recent) if (!by[p.uid] || by[p.uid].total < p.total) by[p.uid] = p;
+  for (const p of recent) {
+    const t = by[p.uid];
+    if (!t || t.total < p.total) by[p.uid] = p;
+    else if (t.total === p.total && (t.games || 0) < p.games) by[p.uid] = { ...t, days: p.days, games: p.games };
+  }
   return Object.values(by);
 }
 

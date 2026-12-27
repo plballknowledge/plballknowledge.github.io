@@ -41,7 +41,7 @@ export async function connect(config) {
     between: async (from, to) => (await many(F.query(F.collection(db, 'scores'), F.where('day', '>=', from), F.where('day', '<=', to), F.limit(10000)))).docs.map(d => d.data()),
     // every day this person has played
     history: async () => (await many(F.query(F.collection(db, 'scores'), F.where('uid', '==', me())))).docs.map(d => d.data()),
-    // The all-time table: one running total per person, {name, club, total, days}.
+    // The all-time table: one running total per person, {name, club, total, days, games}.
     totals: async () => (await many(F.query(F.collection(db, 'totals'), F.orderBy('total', 'desc'), F.limit(1000)))).docs.map(d => ({ ...d.data(), uid: d.id })),
     setTotal: t => write(F.setDoc(F.doc(db, 'totals', me()), t)),
     // Friends' tables: {name, uids: [everyone in it, oldest first], people: {uid: {name, club}}}, stored under its invite code.

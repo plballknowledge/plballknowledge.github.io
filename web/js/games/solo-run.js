@@ -4,21 +4,23 @@ import { rivals } from '../rivals.js';
 import { solo, WIDE, HIGH } from '../solo.js';
 
 /* Higher or lower, played as a solo run: twenty calls that start very easy and get tighter, in stages. Each stage is an opponent to
-   beat. calls: how many it lasts. who: said when they're next. past: said when they're beaten. lost: said when they win the ball. */
+   beat. calls: how many it lasts. who: said when they're next. past: said when they're beaten. lost: said when they win the ball. did: what they did
+   to you, for the line under the result. */
 const CALLS = 20, EASY = .88, TIGHT = .045; // the gap aimed for, as a share of the bigger number, at the first call and the last
 export const STAGES = [
-  { calls: 3, who: 'A lazy striker is strolling over', past: 'Striker left standing!', lost: 'Robbed by the striker' },
-  { calls: 3, who: 'A winger is tracking back', past: 'Winger beaten!', lost: 'Caught by the winger' },
-  { calls: 4, who: 'The midfield enforcer is waiting', past: 'Enforcer hurdled!', lost: 'Crunched by the enforcer' },
-  { calls: 3, who: 'A quick full back is closing in', past: 'Full back burned!', lost: 'Caught by the full back' },
-  { calls: 3, who: 'The last centre-back is reading you', past: 'Centre-back beaten!', lost: 'Stopped by the centre-back' },
-  { calls: 2, who: 'Only the keeper left', past: 'Keeper rounded!', lost: 'Saved by the keeper' },
+  { calls: 3, who: 'A lazy striker is strolling over', past: 'Striker left standing!', lost: 'Robbed by the striker', did: 'robbed' },
+  { calls: 3, who: 'A winger is tracking back', past: 'Winger beaten!', lost: 'Caught by the winger', did: 'caught' },
+  { calls: 4, who: 'The midfield enforcer is waiting', past: 'Enforcer hurdled!', lost: 'Crunched by the enforcer', did: 'crunched' },
+  { calls: 3, who: 'A quick full back is closing in', past: 'Full back burned!', lost: 'Blocked by the full back', did: 'blocked' },
+  { calls: 3, who: 'The last centre-back is reading you', past: 'Centre-back beaten!', lost: 'Stopped by the centre-back', did: 'stopped' },
+  { calls: 2, who: 'Only the keeper left', past: 'Keeper rounded!', lost: 'Saved by the keeper', did: 'denied' },
   { calls: 2, who: 'The goal is open. Pick your spot', past: '', lost: '' },
 ];
 const stageAt = n => { let i = 0; for (let left = n; i < STAGES.length - 1 && left >= STAGES[i].calls; i++) left -= STAGES[i].calls; return i; }; // the stage of call n, counting from 0
 const right = g => g.calls.filter(Boolean).length;
 const shot = k => k === CALLS ? 'goal' : k === CALLS - 1 ? 'post' : 'wide';
-const how = k => k === CALLS ? 'Goal!' : k === CALLS - 1 ? 'Off the woodwork' : k === CALLS - 2 ? 'Shot wide' : STAGES[stageAt(k)].lost;
+const how = k => k === CALLS ? 'Goal!' : k === CALLS - 1 ? 'Off the woodwork' : k === CALLS - 2 ? 'Skied it' : STAGES[stageAt(k)].lost;
+const away = k => `${CALLS - k} away`; // how many more right calls would have scored
 const gap = (a, b) => Math.abs(a - b) / Math.max(a, b);
 const STATS = [ // title, unit, career figure, or the position of the figure in a club spell
   ['Premier League career goals', 'goals', p => p.G],
@@ -59,17 +61,17 @@ export default {
 
   start: () => ({ calls: [] }),
   result: g => `${how(right(g))}${right(g) === CALLS ? '' : ','} ${right(g)}/${CALLS}`,
-  share: g => `${right(g)}/${CALLS} ${right(g) === CALLS ? '⚽ ' : ''}${how(right(g)).toLowerCase()}`,
+  share: g => `${right(g)}/${CALLS} ${right(g) === CALLS ? '⚽ ' : ''}${how(right(g)).toLowerCase()}${right(g) === CALLS - 1 || right(g) === CALLS - 2 ? ', ' + away(right(g)) : ''}`,
   points: g => right(g) / CALLS * 100, // five for each right call
 
   play({ puzzle: z, state: g, ui }) {
     const n = g.calls.length, k = right(g), at = stageAt(n), stats = [['Run', `${k}/${CALLS}`]];
-    const team = () => rivals(k, rng(z.day + 'rivals' + k));
+    const team = () => { const f = right(ui.first || g); return rivals(f, rng(z.day + 'rivals' + f)); }; // practice is against the same team as the go that counted
     if (g.end) {
       const seen = z.run.slice(0, n + 1), a = seen.at(-2), b = seen.at(-1), t = team(), i = Math.min(stageAt(k), 6);
-      const line = i < 6 ? `${esc(t.men[i][0])} stopped you${i ? ` after you beat ${i}` : ''}.` : k === CALLS ? 'You beat the lot and scored.' : `You beat the lot, then ${k === CALLS - 1 ? 'hit the woodwork' : 'shot wide'}.`;
+      const line = i < 6 ? `${esc(t.men[i][0])} ${STAGES[i].did} you${i ? ` after you beat ${i}` : ''}.` : k === CALLS ? 'You beat the lot and scored.' : `You beat the lot, then ${k === CALLS - 1 ? 'hit the woodwork' : 'put it over the bar'}.`;
       ui.screen(stats, `<h2 class="result">${how(k)}</h2>${pips(g, n)}
-        <p>You ran at ${esc(t.title)}. ${line}</p>
+        ${k < CALLS ? `<p class="away">${away(k)} from scoring</p>` : ''}<p>You ran at ${esc(t.title)}. ${line}</p>
         ${k < CALLS ? `<p>${esc(b.p.n)} ended it: ${b.v} ${z.unit}, against ${a.v} for ${esc(a.p.n)}.</p>` : ''}<h3>${z.title}</h3>
         <div class="rows reveal">${seen.map((x, i) => ui.row(x.c, x.p.n, z.one ? x.c : clubs(x.p), `<div class="num ${i ? (g.calls[i - 1] ? 'y' : 'n') : ''}">${x.v}<small>${i ? (g.calls[i - 1] ? 'Right' : 'Wrong') : 'Start'}</small></div>`)).reverse().join('')}</div>${ui.ending()}`);
       return;
@@ -98,8 +100,8 @@ export default {
       const done = () => { ui.redraw(); ui.top(); if (right(g) === CALLS) ui.confetti(); };
       ui.after(ok ? 1350 : 1900, () => {
         if (!g.end) { ui.redraw(); ui.$(`[data-h="${h}"]`)?.focus({ preventScroll: true }); }
-        else if (ui.trial || ui.calm) done(); // no replay in practice, or for anyone who asks their device for less motion
-        else replay(ui, stats, rivals(right(g), rng(z.day + 'rivals' + right(g))), right(g), done);
+        else if (ui.calm) done(); // no replay for anyone who asks their device for less motion
+        else replay(ui, stats, team(), right(g), done);
       });
     });
   },
@@ -115,7 +117,7 @@ function replay(ui, stats, team, k, done) {
   const canvas = ui.$('.replay'), shout = ui.$('.shout'), run = solo(canvas, { men: team.men, beaten, shot: shot(k) }), t0 = performance.now();
   let over = false;
   const end = () => { if (!over && canvas.isConnected) { over = true; done(); } };
-  const say = t => run.over(t) ? (beaten < 6 ? `${how(k).split(' ')[0]} by ${team.men[beaten][0]}` : how(k)) : run.passed(t) ? `Past ${team.men[run.passed(t) - 1][0]}!` : 'Off you go…';
+  const say = t => run.over(t) ? (beaten < 6 ? `${how(k).split(' ')[0]} by ${team.men[beaten][0]}. ` : how(k) + (k === CALLS ? '' : '! ')) + (k === CALLS ? '' : away(k) + '.') : run.passed(t) ? `Past ${team.men[run.passed(t) - 1][0]}!` : 'Off you go…';
   const frame = () => {
     if (over || !canvas.isConnected) return;
     const t = (performance.now() - t0) / 1000 * PACE;
