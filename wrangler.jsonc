@@ -1,0 +1,7 @@
+// Tells Cloudflare what to publish: the web folder and nothing else. Cloudflare reads this each time a change is pushed to main.
+// Its build command, set on the Cloudflare site, is "node tests/run.mjs", so a change that fails the tests never goes live.
+{
+  "name": "ball-knowledge",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./web" }
+}
