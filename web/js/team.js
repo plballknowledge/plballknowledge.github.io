@@ -1,5 +1,5 @@
 // The day's five-a-side team. Each finished game signs one player, goalkeeper first, and a better score signs a better player.
-// The score sets the grade, and the player is one whose own Premier League career earned that grade (see calibre.js).
+// The score sets the grade, and the player is one whose own career earned that grade (see calibre.js).
 // The same score in the same slot on the same day signs the same player for everyone, so teams can be compared fairly.
 import { rng, sum } from './lib.js';
 
