@@ -2,5 +2,5 @@
 <script type="module">
 import { check } from './checks.js';
 const out = document.getElementById('out');
-try { out.textContent = 'PASSED\n' + (await check(async f => (await fetch('../web/data/' + f, { cache: 'no-store' })).json())).join('\n'); } catch (e) { out.textContent = 'FAILED\n' + e.message; }
+try { out.textContent = 'PASSED\n' + (await check(async f => (await fetch('../web/data/' + f, { cache: 'no-store' })).json(), 365, new URLSearchParams(location.search).get('only'))).join('\n'); } catch (e) { out.textContent = 'FAILED\n' + e.message; }
 </script>

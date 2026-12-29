@@ -31,10 +31,23 @@ sub views { my $t=shift; for (1..3) { last unless $to{$t}; $t=$to{$t} } $v{$t}//
 my (%name,%fame); { open my $f,'<:utf8','tools/raw/names.tsv' or die; while(<$f>){chomp; my ($t,$n)=split /\t/; $fame{$n}=views($t); push @{$name{fold($t)}},$n; (my $s=$t)=~s/ \(.*//; push @{$name{fold($s)}},$n unless $s eq $t } }
 
 # final tables of finished seasons: start year -> clubs from first to last
-my %tables; for my $p (@{slurp('tools/raw/trivia/seasons.json')->{query}{pages}}) { my ($y)=$p->{title}=~/^(\d{4})/ or next; my $t=$p->{revisions}[0]{slots}{main}{content}//die "no page: $p->{title}"; $t=~s/<!--.*?-->//gs;
+my (%tables,%results); for my $p (@{slurp('tools/raw/trivia/seasons.json')->{query}{pages}}) { my ($y)=$p->{title}=~/^(\d{4})/ or next; my $t=$p->{revisions}[0]{slots}{main}{content}//die "no page: $p->{title}"; $t=~s/<!--.*?-->//gs;
   my %n; while ($t=~/\|\s*name_(\w+)\s*=\s*\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g) { $n{$1}//=club($2) }
   my @o; if ($t=~/\|\s*team_order\s*=\s*([A-Z0-9, ]+)/) { @o=grep{length}split /[, ]+/,$1 } else { my %p; while ($t=~/\|\s*team(\d+)\s*=\s*(\w+)/g) { $p{$1}//=$2 } @o=map{$p{$_}}sort{$a<=>$b}keys %p }
-  my @c=map{$n{$_}//die "$p->{title}: no name for $_"}@o; my $want=$y<1995?22:20; die "$p->{title}: ".@c." clubs" unless @c==$want; $tables{$y}=\@c }
+  my @c=map{$n{$_}//die "$p->{title}: no name for $_"}@o; my $want=$y<1995?22:20; die "$p->{title}: ".@c." clubs" unless @c==$want; $tables{$y}=\@c;
+  # what each club did: won, drawn, lost, scored, conceded, points docked, average home crowd (null if the page doesn't list everyone's)
+  my %f; while ($t=~/\|\s*(win|draw|loss|gf|ga|adjust_points)_(\w+)\s*=\s*([-−–]?\d+)/g) { my ($k,$c,$v)=($1,$2,$3); $v=~s/[−–]/-/; $f{$c}{$k}//=$v+0 }
+  my @r=map{my $x=$f{$_}; [$n{$_},(map{$x->{$_}//die "$p->{title}: no $_"}qw(win draw loss gf ga)),$x->{adjust_points}//0]}@o;
+  my $games=($want-1)*2; my ($won,$lost,$for,$against)=(0)x4; my $before;
+  for (@r) { die "$p->{title}: $_->[0] didn't play $games games" unless $_->[1]+$_->[2]+$_->[3]==$games; $won+=$_->[1]; $lost+=$_->[3]; $for+=$_->[4]; $against+=$_->[5];
+    my $k=(3*$_->[1]+$_->[2]+$_->[6])*1e6+($_->[4]-$_->[5]+500)*1e3+$_->[4]; die "$p->{title}: $_->[0] is out of order" if defined $before && $k>$before; $before=$k }
+  die "$p->{title}: the table doesn't add up" unless $won==$lost && $for==$against;
+  my $crowds=join "\n|-\n",$t=~/\n==+[^=\n]*attendances?[^=\n]*==+\n(.*?)(?=\n==|\z)/gis; my %a;
+  for my $row (split /^\|-.*$|^(?=\{\{fb a2 team)/m,$crowds//'') { my ($c)=$row=~/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/; ($c)=$row=~/^\|[^|\n]*\|\|(?:[^|\n]*\|(?!\|))?([^|\n]+)\|\|/m unless $c; next unless $c; $c=~s/^\s+|\s+$//g; $c=~s/^AFC (?=Bournemouth)//; $c=club($c);
+    my $avg; if ($row=~/\|a=(\d+)/) { $avg=$1 } else { $row=~s/\{\{[^{}]*\}\}|<ref.*?<\/ref>//gs; ($avg)=grep{$_>=3000&&$_<95000}map{s/,//gr}$row=~/(?<![\d,.])(\d{1,3},\d{3}|\d{4,5})(?![\d,])/g; } $a{$c}//=$avg if $avg }
+  my $all=!grep{!$a{$_->[0]}}@r; print "crowds not used, $y: ",join(', ',grep{!$a{$_}}@c),"\n" unless $all; push @$_,$all?$a{$_->[0]}+0:JSON::PP::null for @r; $results{$y}=\@r }
+# clubs that won the Champions League while in the Premier League: start year -> club
+my %europe; { my $t=text('finals'); for my $row (split /^\|-.*$/m,$t) { my ($y)=$row=~/^!\s*scope="?row"?[^\n]*\[\[(\d{4})[–-]\d+ /m or next; next unless $tables{$y}; my ($c)=$row=~/^\|\s*(?:\{\{nowrap\|)?'*\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/m or next; $c=club($c); $europe{$y}=$c if grep{$_ eq $c}@{$tables{$y}} } }
 
 my @lost; my %lists;
 for (['boot','boot','Premier League Golden Boot winners'],['glove','glove','Golden Glove winners'],['season','season','Player of the Season winners']) {
@@ -50,12 +63,18 @@ my (%hon,%picks); for my $p (@{slurp('tools/raw/trivia/honours.json')->{query}{p
   while ($t=~/\n===\s*(\d{4})[–-]\d+\s*===\n(.*?)(?=\n===[^=]|\n==[^=]|\z)/gs) { my ($y,$s)=($1+0,$2); next if $y<1992; my ($b)=$s=~/====\s*(?:FA )?Premier League\s*====(.*?)(?=\n====|\z)/s or die "$p->{title}: no team for $y";
     while ($b=~/^!\s*scope="?row"?[^\n]*?\[\[([^|\]]+)(?:\|([^\]]+))?\]\]/mg) { $picks{$y}++; my $n=$who->($1,$2) or next; push @{$hon{$n}{toty}},$y } } }
 for (keys %tables) { die "team of the year $_: ".($picks{$_}//0)." players" if ($picks{$_}//0)!=11 }
+# how many hat-tricks each player has: one row for each. Rows are numbered for anyone with several, which checks the count.
+my %hats; { my (%n,%last); my %alias=('Matthew Le Tissier'=>'Matt Le Tissier','Andrei Arshavin'=>'Andrey Arshavin','Chris Armstrong (footballer born 1971)'=>'Chris Armstrong (footballer, born 1971)');
+  my %title; { open my $f,'<:utf8','tools/raw/names.tsv' or die; while(<$f>){chomp; my ($t,$n)=split /\t/; $title{$t}=$n} }
+  for (table(text('hats'),'Premier League hat-tricks by player')=~/^!\s*scope="row"[^\n]*/mg) { my ($n,$art)=/\{\{sortname\|([^{}]*)\}\}/?person($1):/\[\[([^|\]]+)(?:\|([^\]]+))?\]\]/?($2//$1,$1):next; $art=$alias{$art}//$art;
+    my $m=$title{$art}?[$title{$art}]:$name{fold($art)}||$name{fold($n)}; if (!$m || @$m!=1) { push @lost,"hat-tricks: $art"; next } $n{$m->[0]}++; $last{$m->[0]}=$1 if /\((\d+)\)/ }
+  for (sort keys %n) { if ($n{$_}!=($last{$_}//1)) { print "hat-tricks: $_ has $n{$_} rows but the last is number ".($last{$_}//1).", so left out\n"; next } $hats{$_}=$n{$_} } }
 my %won; { my $t=text('champions'); for my $r (split /^\|-.*$/m,$t) { my ($y)=$r=~/\[\[(\d{4})[–-]\d+ (?:FA )?Premier League/ or next; next if $y<1992; my ($s)=$r=~/\{\{sortname\|([^{}]*)\}\}/ or next; my (undef,$art)=person($s); my ($c)=$r=~/\[\[[^|\]]*F\.?C\.?\|([^\]]+)\]\]/ or next; $won{$y}=[$art,club($c)] } }
 my %champ=map{$_->[1]=>1}values %won; my %boss=map{$_->[0]=>1}values %won;
 my $missing=grep{!$fame{$_}}keys %fame;
 # one person can appear under two article names, so join them by name
 my %by; for (sort keys %man) { my $x=$man{$_}; my $b=$by{$x->{n}}//={n=>$x->{n},s=>[],v=>0,won=>0}; $b->{c}//=$x->{c}; push @{$b->{s}},@{$x->{s}}; my $v=views($_); $b->{v}=$v if $v>$b->{v}; $b->{won}=1 if $boss{$_} } my @m=map{$by{$_}}sort keys %by; my @c=map{ my $x=$clubs{$_}; +{%$x,v=>views($_),won=>$champ{$x->{n}}?1:0} } sort keys %clubs;
-open my $o,'>:raw','tools/raw/trivia.json' or die; print $o JSON::PP->new->utf8->canonical->encode({views=>\%fame,managers=>\@m,clubs=>\@c,lists=>\%lists,honours=>\%hon,tables=>\%tables,titles=>{map{my $a=$won{$_}[0]; $_=>$man{$a}?$man{$a}{n}:$a}keys %won}}),"\n"; close $o;
+open my $o,'>:raw','tools/raw/trivia.json' or die; print $o JSON::PP->new->utf8->canonical->encode({views=>\%fame,managers=>\@m,clubs=>\@c,lists=>\%lists,honours=>\%hon,hats=>\%hats,tables=>\%tables,results=>\%results,europe=>\%europe,titles=>{map{my $a=$won{$_}[0]; $_=>$man{$a}?$man{$a}{n}:$a}keys %won}}),"\n"; close $o;
 print scalar(@m)," managers, ",scalar(@c)," clubs, ",scalar(keys %won)," title seasons, ",join(', ',map{"$_ ".keys %{$lists{$_}}}sort keys %lists),"; no views: $missing players, ",scalar(grep{!$_->{v}}@m)," managers\n";
 for my $x (@c) { my @p=map{my $y=$_; my ($i)=grep{$tables{$y}[$_] eq $x->{n}}0..$#{$tables{$y}}; defined $i?$i+1:()}keys %tables; my ($b)=sort{$a<=>$b}@p; my $n=@p+$x->{now}; print "TABLES DISAGREE: $x->{n} best ",$b//'-'," vs $x->{best}, seasons $n vs $x->{seasons}\n" if ($b//0)!=$x->{best}||$n!=$x->{seasons} }
 for my $y (keys %tables) { print "TABLES DISAGREE: $y champions\n" if $won{$y} && $won{$y}[1] ne $tables{$y}[0] }

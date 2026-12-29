@@ -12,7 +12,7 @@ sub grid { my $t=shift; my (@rows,@carry); $t=~s/^\{\|[^\n]*//; $t=~s/\n\|\}.*//
     for my $l (split /\n(?=[|!])/,"\n$r") { next unless $l=~s/^\s*([|!])//; my $h=$1 eq '!';
       # a cell separator inside a link or template is not a separator
       my $d=0; my $cur=''; my @p; my @tok=split /(\{\{|\}\}|\[\[|\]\]|\|\||!!)/,$l; for (@tok) { if ($_ eq '{{'||$_ eq '[[') {$d++} elsif ($_ eq '}}'||$_ eq ']]') {$d-- if $d} if (!$d && ($_ eq '||' || ($_ eq '!!' && $h))) { push @p,$cur; $cur=''; next } $cur.=$_ } push @p,$cur;
-      for my $c (@p) { my ($rs,$cs)=(1,1); if ($c=~/^((?:[^|\[\{]|\{\{[^{}]*\}\})*)\|(?!\|)(.*)$/s) { my ($a,$b)=($1,$2); if ($a=~/=|^\s*$/ || $a=~/scope|style|align|nowrap/i) { $rs=$1 if $a=~/rowspan\s*=\s*"?'?\s*(\d+)/i; $cs=$1 if $a=~/colspan\s*=\s*"?'?\s*(\d+)/i; $c=$b } } $cs=30 if $cs>30; push @cells,[$c,$h,$rs,$cs] } }
+      for my $c (@p) { my ($rs,$cs)=(1,1); if ($c=~/^((?:[^|\[\{]|\{\{[^{}]*\}\})*)\|(?!\|)(.*)$/s) { my ($a,$b)=($1,$2); if ($a=~/=|^\s*$/ || $a=~/scope|style|align|nowrap/i) { $rs=$1 if $a=~/(?<!!)rowspan\s*=\s*"?'?\s*(\d+)/i; $cs=$1 if $a=~/(?<!!)colspan\s*=\s*"?'?\s*(\d+)/i; $c=$b } } $cs=30 if $cs>30; push @cells,[$c,$h,$rs,$cs] } }
     my @out; my $i=0; my $col=0;
     while ($i<@cells || grep{$_ && $_->[1]>0}@carry[$col..$#carry]) { if ($carry[$col] && $carry[$col][1]>0) { $out[$col]=$carry[$col][0]; $carry[$col][1]--; $col++; next } last if $i>=@cells && !grep{$_ && $_->[1]>0}@carry[$col..$#carry]; if ($i>=@cells) { $col++; next }
       my ($c,$h,$rs,$cs)=@{$cells[$i++]}; for (1..$cs) { $out[$col]=[$c,$h]; $carry[$col]=[[$c,$h],$rs-1] if $rs>1; $col++ } last if $col>60 }
@@ -26,6 +26,8 @@ sub seasons_table { my $s=shift//''; my @out;
       if (!defined $dc && !defined $ac && ($last=~/^(?:division|league|competition|level|tier)/)) { $dc=$c; next }
       if (!defined $ac && $last=~/^(?:apps?|appearances|pld|a|games|matches|caps)\b/) { $ac=$c; next } if (defined $ac && !defined $gc && $last=~/^(?:goals?|gls|g)\b/) { $gc=$c } }
     next unless defined $sc && defined $cc && defined $ac; next if ($t[$ac][0]//'')=~/cup|europe|continental|international|national team/;
+    # some articles have the club and season headings the wrong way round
+    { my $n=sub { my $c=shift; scalar grep{ plain($_->[$c]?$_->[$c][0]:'')=~m{^\d{4}\s*[–/-]\s*\d{2,4}\b} }@r }; ($sc,$cc)=($cc,$sc) if $n->($cc)>$n->($sc) }
     # a row that lumps several seasons together makes the table useless for this
     next if grep{ my ($p,$q)=plain($_->[$sc]?$_->[$sc][0]:'')=~/^(\d{4})\s*[–\/-]\s*(\d{2,4})\b/; defined $q && ($q%100)!=(($p+1)%100) }@r;
     for my $r (@r) { my $y=plain($r->[$sc]?$r->[$sc][0]:''); my ($a)=$y=~/^(\d{4})\s*[–\/-]\s*\d{2,4}\b/ or next; my $raw=$r->[$cc]?$r->[$cc][0]:''; my ($link)=$raw=~/\[\[([^|\]]+)/; $link//=plain($raw); $link=~s/\s*\(loan\)//i; next if $link=~/^\s*$|total/i;

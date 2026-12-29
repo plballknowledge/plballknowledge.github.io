@@ -3,7 +3,7 @@
 # Run after build.pl. Usage: fetch_trivia.sh
 set -eu; mkdir -p tools/raw/trivia; source tools/ask.zsh
 page(){ ask tools/raw/trivia/$1.json -G --data-urlencode "page=$2" -d 'action=parse&prop=wikitext&format=json&formatversion=2&redirects=1'; }
-for p in "managers:List of Premier League managers" "clubs:List of Premier League clubs" "boot:Premier League Golden Boot" "glove:Premier League Golden Glove" "season:Premier League Player of the Season" "champions:List of Premier League winning managers"; do page ${p%%:*} ${p#*:}; sleep 1; done
+for p in "managers:List of Premier League managers" "clubs:List of Premier League clubs" "boot:Premier League Golden Boot" "glove:Premier League Golden Glove" "season:Premier League Player of the Season" "champions:List of Premier League winning managers" "hats:List of Premier League hat-tricks" "finals:List of European Cup and UEFA Champions League finals"; do page ${p%%:*} ${p#*:}; sleep 1; done
 # the final table of every finished season
 y=$(date -u +%Y); (( $(date -u +%m) >= 6 )) && y=$((y-1)) || y=$((y-2)); t=(); for (( i=1992; i<=y; i++ )); do e=$(printf %02d $(((i+1)%100))); (( i == 1999 )) && e=2000; (( i < 2007 )) && t+="$i–$e FA Premier League" || t+="$i–$e Premier League"; done
 ask tools/raw/trivia/seasons.json --data-urlencode "titles=${(j:|:)t}" -d 'action=query&prop=revisions&rvprop=content&rvslots=main&redirects=1&format=json&formatversion=2'

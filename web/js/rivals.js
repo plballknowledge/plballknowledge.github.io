@@ -1,6 +1,7 @@
 // The real teams a Higher or lower run is up against, in the order they're met: striker, winger, midfielder, full back, centre-back,
-// keeper. The tests check each one against the records: champions played for that club that season, and the others were in that PFA team.
-const champions = (club, y, ...names) => ({ kind: 'champions', y, title: `${club}, the ${season(y)} champions`, men: names.map(n => [n, club]) });
+// keeper. The tests check each one against the records: everyone played for that club that season, and the PFA teams are the real ones.
+const squad = kind => (club, y, ...names) => ({ kind, y, title: `${club} ${season(y)}`, men: names.map(n => [n, club]) });
+const champions = squad('champions'), side = squad('side');
 const pfa = (y, ...men) => ({ kind: 'pfa', y, title: `the ${season(y)} PFA Team of the Year`, men });
 const season = y => y === 1999 ? '1999–2000' : `${y}–${String((y + 1) % 100).padStart(2, '0')}`;
 
@@ -24,17 +25,20 @@ export const CHAMPIONS = [
   champions('Leicester', 2015, 'Jamie Vardy', 'Riyad Mahrez', "N'Golo Kanté", 'Danny Simpson', 'Wes Morgan', 'Kasper Schmeichel'),
   champions('Liverpool', 2019, 'Roberto Firmino', 'Sadio Mané', 'Fabinho', 'Andy Robertson', 'Virgil van Dijk', 'Alisson Becker'),
 ];
-// For shorter runs: familiar faces, one from each line.
-export const FACES = [
-  [['Peter Crouch', 'Stoke'], ['Kevin Davies', 'Bolton'], ['Emile Heskey', 'Leicester'], ['Duncan Ferguson', 'Everton'], ['Tony Yeboah', 'Leeds'], ['Andy Carroll', 'West Ham']],
-  [['Aaron Lennon', 'Tottenham'], ['Wilfried Zaha', 'Crystal Palace'], ['Morten Gamst Pedersen', 'Blackburn'], ['Theo Walcott', 'Arsenal'], ['Stewart Downing', 'Middlesbrough'], ['Adama Traoré', 'Middlesbrough']],
-  [['Lee Cattermole', 'Sunderland'], ['Cheick Tioté', 'Newcastle'], ['Kevin Nolan', 'Bolton'], ['Mark Noble', 'West Ham'], ['Lee Bowyer', 'Leeds'], ['Tim Cahill', 'Everton']],
-  [['Leighton Baines', 'Everton'], ['John Arne Riise', 'Liverpool'], ['Aaron Cresswell', 'West Ham'], ['Nigel Winterburn', 'Arsenal'], ['Tony Hibbert', 'Everton'], ['Stephen Warnock', 'Blackburn']],
-  [['Ryan Shawcross', 'Stoke'], ['Christopher Samba', 'Blackburn'], ['Richard Dunne', 'Man City'], ['Phil Jagielka', 'Everton'], ['Brede Hangeland', 'Fulham'], ['Titus Bramble', 'Newcastle']],
-  [['Jussi Jääskeläinen', 'Bolton'], ['Brad Friedel', 'Blackburn'], ['Shay Given', 'Newcastle'], ['Tim Howard', 'Everton'], ['Heurelho Gomes', 'Tottenham'], ['Ben Foster', 'West Brom']],
+// For shorter runs: sides people remember that didn't win the league.
+export const SIDES = [
+  side('Newcastle', 1995, 'Les Ferdinand', 'David Ginola', 'Rob Lee', 'Warren Barton', 'Philippe Albert', 'Shaka Hislop'),
+  side('Leeds', 2000, 'Mark Viduka', 'Harry Kewell', 'Lee Bowyer', 'Ian Harte', 'Lucas Radebe', 'Nigel Martyn'),
+  side('Bolton', 2004, 'Kevin Davies', 'El Hadji Diouf', 'Jay-Jay Okocha', 'Nicky Hunt', 'Bruno Ngotty', 'Jussi Jääskeläinen'),
+  side('Blackburn', 2006, 'Benni McCarthy', 'Morten Gamst Pedersen', 'Robbie Savage', 'Lucas Neill', 'Christopher Samba', 'Brad Friedel'),
+  side('Portsmouth', 2007, 'Nwankwo Kanu', 'Niko Kranjčar', 'Sulley Muntari', 'Glen Johnson', 'Sol Campbell', 'David James'),
+  side('Everton', 2008, 'Louis Saha', 'Steven Pienaar', 'Tim Cahill', 'Leighton Baines', 'Phil Jagielka', 'Tim Howard'),
+  side('Fulham', 2009, 'Bobby Zamora', 'Damien Duff', 'Danny Murphy', 'Paul Konchesky', 'Brede Hangeland', 'Mark Schwarzer'),
+  side('Stoke', 2010, 'Kenwyne Jones', 'Matthew Etherington', 'Rory Delap', 'Andy Wilkinson', 'Ryan Shawcross', 'Asmir Begović'),
+  side('Wolves', 2018, 'Raúl Jiménez', 'Diogo Jota', 'Rúben Neves', 'Matt Doherty', 'Conor Coady', 'Rui Patrício'),
 ];
 // The better the run, the better the team it was against. r is a random number maker, so everyone with the same score meets the same team.
 export const rivals = (right, r) => {
   const one = list => list[Math.floor(r() * list.length)];
-  return right >= 14 ? one(PFA) : right >= 7 ? one(CHAMPIONS) : { kind: 'faces', title: 'a side of familiar faces', men: FACES.map(one) };
+  return right >= 14 ? one(PFA) : right >= 7 ? one(CHAMPIONS) : one(SIDES);
 };

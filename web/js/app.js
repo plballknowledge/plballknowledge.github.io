@@ -51,6 +51,7 @@ function confetti() {
   document.body.append(box); setTimeout(() => box.remove(), 3200);
 }
 
+let boxAt = null; // where the answer box was on the screen before this redraw
 // trial is the practice round, or nothing for the go that counts.
 const uiFor = (game, trial) => ({
   $, $$, shirt, calm, confetti, first: trial ? stateOf(game) : null, // in practice, the go that counted
@@ -63,6 +64,7 @@ const uiFor = (game, trial) => ({
   },
   row: (club, name, sub, right) => `<div class="row">${shirt(club)}<div><h3>${esc(name)}</h3><p>${esc(sub)}</p></div>${right}</div>`,
   screen(stats, html) {
+    boxAt = $('#guess') ? $('.find').getBoundingClientRect().top : null;
     document.body.classList.remove('typing');
     app.innerHTML = `<div class="wrap"><header class="bug"><a href="#home">Home</a><h1>${game.name}</h1>${stats.map(([l, v]) => `<div><b>${v}</b>${l}</div>`).join('')}</header>${trial ? '<p class="practice"><b>Practice.</b> This won\'t count.</p>' : ''}<main class="panel">${html}</main></div>`;
   },
@@ -80,8 +82,10 @@ const uiFor = (game, trial) => ({
   // An answer the records can't settle costs nothing. The box is cleared for another try.
   unsure(what) { $('#say').textContent = `Our records can't settle whether ${what}, so that one is on us. Try another.`; const i = $('#guess'); i.value = ''; i.oninput(); this.type(); },
   // Puts the cursor in the answer box. Not on a phone, where the keyboard would cover the question before it's been read:
-  // there the box is only brought into view, if near is set.
-  type(near) { const i = $('#guess'); if (!i) return; if (!touch) i.focus({ preventScroll: true }); else if (near) i.closest('.find').scrollIntoView({ block: 'center' }); },
+  // there the box is only brought into view, if near is set, and stays where it was on the screen if there was one before.
+  type(near) { const i = $('#guess'); if (!i) return; if (!touch) i.focus({ preventScroll: true }); else if (near) { const f = i.closest('.find');
+    if (boxAt == null || boxAt < 0 || boxAt > innerHeight * .7) return f.scrollIntoView({ block: 'center' });
+    document.body.classList.add('typing'); scrollBy(0, f.getBoundingClientRect().top - boxAt); } },
   top: () => scrollTo(0, 0),
   // Runs fn after a pause, unless the player has moved to another screen by then.
   after(ms, fn) { const v = visit; setTimeout(() => v === visit && fn(), calm ? 0 : ms); },

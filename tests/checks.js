@@ -3,7 +3,7 @@ import { prepare, dayKey, releaseFor } from '../web/js/lib.js';
 import { kit } from '../web/js/shirts.js';
 import games from '../web/js/games/index.js';
 import soloRun, { STAGES } from '../web/js/games/solo-run.js';
-import { PFA, CHAMPIONS, FACES, rivals } from '../web/js/rivals.js';
+import { PFA, CHAMPIONS, SIDES, rivals } from '../web/js/rivals.js';
 import { solo } from '../web/js/solo.js';
 import { standings, clubLines, summary, gameRank, merge, soFar, streaks, zone, bands, ZONES, addUp, catchUp, since } from '../web/js/league/standings.js';
 import { newCode, readCode, friendTable } from '../web/js/league/friends.js';
@@ -16,7 +16,7 @@ import { siteLink, tableLink } from '../web/js/link.js';
 import { spans, clear, spread, SHORT } from '../web/js/timeline.js';
 import { pickTeam, SLOTS, grade, rating } from '../web/js/team.js';
 
-export async function check(load, days = 365) {
+export async function check(load, days = 365, only) { // only: one release's folder, to check it by itself
   const log = [], need = (ok, msg) => { if (!ok) throw Error(msg); };
   const index = await load('index.json'), today = dayKey(new Date());
   need(index.length && index[0].from <= today, 'no data release has started yet');
@@ -25,6 +25,7 @@ export async function check(load, days = 365) {
 
   need(['Free agent', 'Squad player', 'Solid', 'World class', 'Icon', 'Legendary'].join() === [...new Set(Array.from({ length: 101 }, (_, i) => grade(rating(i)).name))].join(), 'the signing grades are out of order');
   for (const rel of new Set([releaseFor(index, today), ...index.filter(r => r.from > today)])) {
+    if (only && rel.dir !== only) continue;
     const raw = await load(rel.dir + '/players.json'), players = prepare(raw), trivia = prepareTrivia(await load(rel.dir + '/trivia.json'), players);
     need(new Set(raw.map(p => p.n)).size === raw.length, 'two players share a name');
     for (const c of new Set(raw.flatMap(p => p.s.map(s => s[0])))) need(kit[c], `${c} has no shirt in shirts.js`);
@@ -52,10 +53,9 @@ export async function check(load, days = 365) {
     }
     // The real teams in Higher or lower's replay: each player was there that season, and the champions and PFA teams are the real ones.
     const there = (p, c, y) => p.s.some(s => s[0] === c && s[6].some(x => (x[0] ?? x) === y && (x[1] ?? 1) > 0));
-    for (const team of [...PFA, ...CHAMPIONS]) team.men.forEach(([n, c], i) => { const p = who(n);
+    for (const team of [...PFA, ...CHAMPIONS, ...SIDES]) team.men.forEach(([n, c], i) => { const p = who(n);
       need(p && kit[c] && there(p, c, team.y) && (i === 5) === (p.p[0] === 'GK'), `${n} was not in that place for ${c} in ${team.y}`);
-      need(team.kind === 'pfa' ? trivia.honours[n]?.toty?.includes(team.y) : trivia.tables[team.y][0] === c, `${n} is in the wrong team for ${team.y}`); });
-    FACES.forEach((line, i) => line.forEach(([n, c]) => { const p = who(n); need(p && kit[c] && p.s.some(s => s[0] === c && s[3] >= 20) && (i === 5) === (p.p[0] === 'GK'), `${n} did not play 20 games for ${c}`); }));
+      need(team.kind === 'pfa' ? trivia.honours[n]?.toty?.includes(team.y) : (trivia.tables[team.y][0] === c) === (team.kind === 'champions'), `${n} is in the wrong team for ${team.y}`); });
     for (let i = 0; i < 60; i++) for (const score of [0, 25, 45, 65, 80, 100]) {
       const team = pickTeam('2026-01-' + i, pools, Array(5).fill(score));
       need(team.every(t => gradeOf(t.p) === grade(t.rating).level), 'a signing does not match its grade');
@@ -69,7 +69,7 @@ export async function check(load, days = 365) {
         if (i === 0) need(JSON.stringify(z) === JSON.stringify(g.make(day, players, trivia)), `${g.name} gives different puzzles on the same day`);
       }
       for (let i = 0; i < 9000; i += 90) { const d = pastDay(i); need(/^20[0-2]\d-/.test(d) && d < '2026', `${d} is not a day for extra puzzles`); try { g.check(g.make(d, players, trivia), players, trivia); } catch (e) { throw Error(`${g.name}, extra puzzle, ${d}: ${e.message}`); } }
-      const rest = { 'six-degrees': [28, z => [z.a.n, z.b.n]], 'hat-trick': [14, z => z.map(q => [q.nat, q.pos, q.club].join())] }[g.id];
+      const rest = { 'six-degrees': [28, z => [z.a.n, z.b.n]], 'hat-trick': [14, z => z.map(q => [q.nat, q.also || q.pos, q.club].join())] }[g.id];
       if (rest) { // nobody at either end of Six degrees is back within four weeks, and no Hat-trick clue set within two
         const last = {}, from = Date.UTC(2026, 11, 29);
         for (let i = 0; i < 365; i++) for (const n of rest[1](g.make(new Date(from + i * 864e5).toISOString().slice(0, 10), players, trivia))) {
@@ -77,6 +77,45 @@ export async function check(load, days = 365) {
         }
       }
       log.push(`${g.name}: ${days} days of puzzles and 100 extra ones fine`);
+    }
+    if (days > 1) { // the rules from 1 January 2027
+      const game = id => games.find(g => g.id === id), six = game('six-degrees'), played = p => { const l = p.s.filter(s => s[3]); return [Math.min(...l.map(s => s[1])), Math.max(...l.map(s => s[2] ?? 2100))]; };
+      let before = '', eras = 0, same = 0, club = -1, clubDays = 0, unit = '', run = 0, twice = 0, sidesOn = -4; const sideTitles = new Set(); const units = {}, asked = {}, lastAsked = {};
+      for (let i = 0; i < 365; i++) {
+        const day = new Date(Date.UTC(2027, 0, 1) + i * 864e5).toISOString().slice(0, 10), z6 = six.make(day, players, trivia), x = played(z6.a), y = played(z6.b), wait = Math.max(y[0] - x[1], x[0] - y[1]);
+        if (wait >= 3) eras++; else if (wait < 0) same++;
+        if (i % 6 === 0) { // hints alone lead to the end by a shortest route
+          const path = [z6.a]; for (let k = 0; k < 2; k++) { const n = six.next(players, path, z6.b, 5 - k); need(n && six.judge(path.at(-1), n.p)?.yes && n.last === (k === 1), `${day}: the hints go wrong`); path.push(n.p); }
+          need(six.judge(path[2], z6.b)?.yes, `${day}: the hints don't reach the end`);
+        }
+        const sets = game('hat-trick').make(day, players, trivia);
+        need(sets.filter(q => q.also).length === 2 && sets.slice(1).every(q => q.all.length <= 6), `${day}: Hat-trick is too easy`);
+        need(sets.slice(0, 4).every(q => q.all.length >= 2) && sets[4].all.length === 1 && players.indexOf(sets[4].p) < 200, `${day}: Hat-trick is too hard`);
+        const bank = game('banker').make(day, players, trivia); units[bank.kind] = (units[bank.kind] || 0) + 1; run = bank.kind === unit ? run + 1 : 1; unit = bank.kind;
+        if (bank.kind === 'club') { if (new Set(bank.five).size < 7) twice++; need(bank.five.every((p, i) => p.s.filter(s => s[0] === bank.at[i]).reduce((n, s) => n + s[3], 0) === bank.val[i]), `${day}: Banker has a wrong number for one club`); }
+        else if (bank.kind === 'sides') {
+          need(!(i - sidesOn < 3) && i - sidesOn < 12, `${day}: Banker's club days are ${i - sidesOn} days apart`); sidesOn = i; sideTitles.add(bank.title);
+          const COL = { points: x => x[1] * 3 + x[2] + x[6], wins: x => x[1], defeats: x => x[3], goals: x => /conceded/.test(bank.title) ? x[5] : x[4] }[bank.unit], ever = /^All-time/.test(bank.title);
+          need(new Set(bank.at).size === 7 && bank.at.every((c, k) => Object.entries(trivia.results).reduce((n, [y, l]) => n + (ever || bank.note[k].startsWith(y) ? l.filter(x => x[0] === c).reduce((m, x) => m + COL(x), 0) : 0), 0) === bank.val[k]), `${day}: Banker has a wrong number for ${bank.title}`);
+        }
+        else need(bank.five.every((p, i) => (bank.kind === 'goals' ? p.G : p.A) === bank.val[i]) && new Set(bank.five).size === 7, `${day}: Banker has a wrong number`);
+        need(bank.five.length === 7 && run < 3, `${day}: Banker has ${bank.five.length} players and asks about ${unit} ${run} days running`);
+        const z = soloRun.make(day, players, trivia);
+        need(z.title !== before, `${day}: Higher or lower asks about ${z.title} again`); before = z.title; asked[z.title] = (asked[z.title] || 0) + 1;
+        if (z.run[0].name) { need(i - club <= 7, `${day}: more than a week without clubs`); club = i; clubDays++; }
+        if (trivia.results && trivia.hats && !/appearances|career goals|for one club/.test(z.title)) { need(!(i - lastAsked[z.title] < 7), `${day}: ${z.title} is back within a week`); lastAsked[z.title] = i; }
+      }
+      need(eras > 180 && eras < 290 && same > 40, `Six degrees crosses eras ${eras} days of 365, and stays in one on ${same}`);
+      const share = re => Object.entries(asked).reduce((n, [t, k]) => n + (re.test(t) ? k : 0), 0);
+      need(share(/appearances/) > 100 && share(/career goals|goals for one club/) > 100 && clubDays >= 52 && (!trivia.results || Object.entries(asked).every(([t, n]) => n >= 5 && (/appearances|career goals|for one club/.test(t) || n < 30))), `Higher or lower asks: ${JSON.stringify(asked)}`);
+      if (players.every(p => p.s.every(s => s.length > 7))) { // who played together, where the answer is known. Later data says who left in winter
+        const says = (a, b) => { const l = six.judge(who(a), who(b)); return !l ? 'miss' : l.yes ? 'yes' : l.why; };
+        for (const [a, b, want] of [['Cesc Fàbregas', 'Juan Mata', 'miss'], ['Juan Mata', 'Mohamed Salah', 'gone'], ['Kevin De Bruyne', 'Mohamed Salah', 'gone'], ['Fernando Torres', 'Luis Suárez', 'gone'], ['Virgil van Dijk', 'Philippe Coutinho', 'gone'],
+          ['Cesc Fàbregas', 'Fernando Torres', 'games'], ['Patrick Vieira', 'Sergio Agüero', 'miss'], ['Frank Lampard', 'Mohamed Salah', 'yes'], ['Thibaut Courtois', 'Olivier Giroud', 'yes'], ['Ruud van Nistelrooy', 'Nemanja Vidić', 'yes'], ['Rio Ferdinand', 'Juan Mata', 'yes'],
+          ['Casemiro', 'Cristiano Ronaldo', 'yes'], ['Sol Campbell', 'Theo Walcott', 'yes'], ['Fernando Torres', 'Juan Mata', 'yes']]) need(says(a, b) === want && says(b, a) === want, `${a} and ${b}: ${says(a, b)}, not ${want}`);
+        for (let i = 0; i < 600; i++) for (let j = 0; j < i; j++) need(six.judge(players[i], players[j])?.why !== 'unsure', `${players[i].n} and ${players[j].n} aren't settled`);
+      }
+      log.push(`a year from 1 January fine: eras crossed on ${eras} days, clubs on ${clubDays}, Banker on ${Object.entries(units).map(([u, n]) => `${u} ${n}`).join(', ')} (a player twice on ${twice}, ${sideTitles.size} club topics), Higher or lower asks ${Object.entries(asked).map(([t, n]) => `${t} ${n}`).join(', ')}`);
     }
   }
   log.push(checkTable(), await checkPatience());
@@ -104,7 +143,7 @@ export function checkTable() {
   same(STAGES.reduce((n, s) => n + s.calls, 0), 20, 'the calls in a solo run');
   same([0, 3, 9, 18, 19, 20].map(k => soloRun.points(ran(k))), [0, 15, 45, 90, 95, 100], 'the solo run points');
   same([0, 5, 9, 12, 15, 17, 18, 19, 20].map(k => soloRun.share(ran(k))), ['0/20 robbed by the striker', '5/20 caught by the winger', '9/20 crunched by the enforcer', '12/20 blocked by the full back', '15/20 stopped by the centre-back', '17/20 saved by the keeper', '18/20 skied it, 2 away', '19/20 off the woodwork, 1 away', '20/20 ⚽ goal!'], 'the copied solo run lines');
-  same([0, 6, 7, 13, 14, 20].map(k => rivals(k, () => .5).kind), ['faces', 'faces', 'champions', 'champions', 'pfa', 'pfa'], 'the teams a run is up against');
+  same([0, 6, 7, 13, 14, 20].map(k => rivals(k, () => .5).kind), ['side', 'side', 'champions', 'champions', 'pfa', 'pfa'], 'the teams a run is up against');
   const blank = { getContext: () => ({ fillRect() {} }) }; // the replay: every ending draws from start to finish in under nine seconds
   for (let beaten = 0; beaten <= 6; beaten++) for (const shot of ['wide', 'post', 'goal']) { const run = solo(blank, { men: PFA[0].men, beaten, shot }); for (let t = 0; t < run.length; t += .05) run.draw(t); need(run.length < 9 && run.over(run.length) && run.passed(run.length) === beaten, `the replay of beating ${beaten} is wrong`); }
   // Six degrees points: a clean sheet is worth 20, and results from before the change keep what they were given.
@@ -112,6 +151,7 @@ export function checkTable() {
   same([[3, 0], [3, 1], [3, 2], [4, 0], [4, 1], [5, 0], [6, 0], [6, 2]].map(([l, w]) => worth(l, w, 2)).join(), '100,70,60,85,55,70,55,15', 'the Six degrees points');
   same([[3, 0], [3, 1], [4, 0], [6, 2]].map(([l, w]) => worth(l, w)).join(), '100,90,85,35', 'the older Six degrees points');
   same(six.points({ won: 0, links: 3, wrong: 3, s: 2 }), 0, 'points for not linking');
+  same([six.points({ won: 1, links: 3, wrong: 1, s: 2, hints: 1 }), six.points({ won: 1, links: 3, wrong: 2, s: 2, hints: 1 }), six.share({ won: 1, links: 3, wrong: 1, s: 2, hints: 1 })], [70, 60, '2 players ✅ 1 hint 💡'], 'Six degrees with hints');
   same(six.share({ won: 1, links: 3, wrong: 0, s: 2 }), '2 players ✅ clean sheet 🧤', 'the copied line for a clean sheet');
   same(games.find(g => g.id === 'six-degrees').result({ won: 1, links: 5 }), 'Linked with 4 players', 'the Six degrees line on the home page');
   same(s.people.map(x => x.place), [1, 2, 3, 4], 'places');

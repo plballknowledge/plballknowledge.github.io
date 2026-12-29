@@ -30,7 +30,7 @@ function openLists(ui, z) {
       ol.innerHTML = hits.map(({ a, k }) => `<li class="${k}${a.n === box.dataset.mine ? ' mine' : ''}"><b>${num(a.fans)}</b><span>${esc(a.n)}<small>${esc(a.fact())}</small></span></li>`).join('') || `<li class="none">No answer matches "${esc(inp.value)}".</li>`;
       ol.scrollTop = 0;
     };
-    inp.oninput = draw; draw();
+    inp.oninput = () => { ol.style.height ||= ol.offsetHeight + 'px'; draw(); }; draw(); // a shorter list mustn't move the page
   });
 }
 
@@ -91,7 +91,7 @@ export default {
     }
     ui.screen(stats, `<p class="rule">Your points are the number of fans in 1,000 who'd give the same answer, so go for one that's right but forgotten. A wrong answer costs ${num(OUT)}.</p>${PL_ONLY}
       <h2 class="ask">${esc(q.ask)}</h2>
-      <div class="find"><label for="guess">Your ${NOUN[q.kind]}</label><input id="guess" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="opts" placeholder="Start typing a name"><ul id="opts" role="listbox" hidden></ul></div>
+      <div class="find"><label for="guess">Your ${NOUN[q.kind]}</label><input id="guess" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="opts" placeholder="Start typing"><ul id="opts" role="listbox" hidden></ul></div>
       <div class="acts"><button id="ok" disabled>Submit answer</button><button class="alt" id="pass">Pass</button></div>
       <p id="say" role="status" class="soft"></p>
       <p class="soft">Fan numbers are estimates based on how well known each answer is, not a real survey.</p>`);

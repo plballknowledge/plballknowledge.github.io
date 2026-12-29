@@ -72,9 +72,14 @@ for my $f (sort glob 'tools/raw/wiki/*.tsv') { open my $h,'<:utf8',$f or die; wh
     # clubs in the career table that the infobox leaves out
     for my $c (sort keys %tab) { next if grep{$_->{c} eq $c}@s; my @got=sort{$a<=>$b}grep{$tab{$c}{$_}[0]>0 && !$used{$c}{$_}}keys %{$tab{$c}}; next unless @got; $n{tableonly}++; my ($A,$G)=(0,0); for (@got) { $A+=$tab{$c}{$_}[0]; $G+=$tab{$c}{$_}[1]//0 }
       push @s,{c=>$c,a=>$got[0],b=>$got[-1]==$SEASON?JSON::PP::null:$got[-1]+1,ap=>$A,g=>$G,x=>1,y=>[map{[$_,@{$tab{$c}{$_}}]}@got]} }
+    # Did they leave in the winter, so before the end of their last season? Wikidata may have the month. If not, a later club that
+    # began that same year and has games in that same season shows it. Someone who arrived in that window never played with them.
+    for my $o (@s) { my $b=$o->{b}; next if ref $b || !defined $b; my ($m)=map{$_->[1]}grep{defined $_->[1] && int($_->[1]/12)==$b && (!defined $_->[0] || int($_->[0]/12)==$o->{a})}@{$when{$q}{$o->{c}}||[]};
+      if (defined $m) { $o->{w}=1 if $m%12<=2; next }
+      for my $k (1..40) { my $c=$i{"clubs$k"}; next unless defined $c && $c=~/\S/ && $c!~/loan/i; my @y=plain($i{"years$k"})=~/(\d{4})/g; next unless @y && $y[0]==$b; my ($link)=$c=~/\[\[([^|\]]+)/; $link//=plain($c); my $n=cname($link); next if $n eq $o->{c}; $o->{w}=1 if grep{$_->[0]==$b-1 && $_->[1]>0}@{$all{$n}||[]} } }
     # a loan that became a transfer is one spell
     { my @j; for my $o (sort { ($a->{y}[0]&&ref $a->{y}[0]?$a->{y}[0][0]:$a->{a})<=>($b->{y}[0]&&ref $b->{y}[0]?$b->{y}[0][0]:$b->{a}) || $a->{a}<=>$b->{a} } @s) { my $l=(grep{$_->{c} eq $o->{c}}@j)[-1];
-      if ($l && defined $l->{b} && $l->{b}>=$o->{a} && (!$l->{loan} || !$o->{loan}) && (!@{$l->{y}}||!@{$o->{y}}||ref $l->{y}[0] eq ref $o->{y}[0])) { $l->{b}=$o->{b}; $l->{ap}+=$o->{ap}; $l->{g}=defined $l->{g}&&defined $o->{g}?$l->{g}+$o->{g}:undef; $l->{x}&&=$o->{x}; $l->{loan}=0; my %have=map{(ref $_?$_->[0]:$_)=>1}@{$l->{y}}; push @{$l->{y}},grep{!$have{ref $_?$_->[0]:$_}}@{$o->{y}} } else { push @j,$o } } @s=@j }
+      if ($l && defined $l->{b} && $l->{b}>=$o->{a} && (!$l->{loan} || !$o->{loan}) && (!@{$l->{y}}||!@{$o->{y}}||ref $l->{y}[0] eq ref $o->{y}[0])) { $l->{b}=$o->{b}; $l->{w}=$o->{w}; $l->{ap}+=$o->{ap}; $l->{g}=defined $l->{g}&&defined $o->{g}?$l->{g}+$o->{g}:undef; $l->{x}&&=$o->{x}; $l->{loan}=0; my %have=map{(ref $_?$_->[0]:$_)=>1}@{$l->{y}}; push @{$l->{y}},grep{!$have{ref $_?$_->[0]:$_}}@{$o->{y}} } else { push @j,$o } } @s=@j }
     for my $c (sort keys %{$settled{$t}||{}}) { my @y=@{$settled{$t}{$c}}; $usedfix{"$t $c"}=1; @m=grep{$_->{c} ne $c}@m; @s=grep{$_->{c} ne $c}@s; push @s,{c=>$c,a=>$y[0],b=>$y[-1]+1,ap=>1,g=>JSON::PP::null,x=>0,y=>[@y]} if @y }
     # Without a season table, a long spell that was mostly in other divisions doesn't show they played in the Premier League season.
     # Keep the club only if there were too many games to fit elsewhere, or a fair share (15 or more) would fall in the Premier League. Otherwise it's a maybe.
@@ -113,5 +118,5 @@ for my $add (sub{(sort{(ref $b->{ap}?0:$b->{ap})<=>(ref $a->{ap}?0:$a->{ap})}@{$
 for my $t (keys %settled) { for (keys %{$settled{$t}}) { print "settled.tsv: nobody called $t\n" unless $usedfix{"$t $_"} } }
 { open my $f,">:utf8","tools/raw/doubts.txt" or die; print $f "$_\n" for sort @doubt }
 my $js=JSON::PP->new->utf8->canonical; open my $o,">:raw","tools/raw/players.json" or die;
-print $o "[\n",join(",\n",map{ my %r=%$_; $r{s}=[map{[@{$_}{qw(c a b ap g x y)}]}@{$_->{s}}]; $js->encode(\%r) }@out),"\n]\n"; close $o;
+print $o "[\n",join(",\n",map{ my %r=%$_; $r{s}=[map{[@{$_}{qw(c a b ap g x y)},$_->{w}?1:0]}@{$_->{s}}]; $js->encode(\%r) }@out),"\n]\n"; close $o;
 print scalar(@out)," players; ",join(', ',map{"$_ $n{$_}"}sort keys %n),"\n";
